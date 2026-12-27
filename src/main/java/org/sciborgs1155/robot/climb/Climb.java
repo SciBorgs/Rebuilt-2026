@@ -1,69 +1,56 @@
 package org.sciborgs1155.robot.climb;
 
-import static edu.wpi.first.units.Units.Meters;
-import static edu.wpi.first.units.Units.MetersPerSecond;
-import static edu.wpi.first.units.Units.MetersPerSecondPerSecond;
-import static edu.wpi.first.units.Units.Volts;
+import java.util.function.DoubleSupplier;
+
+import org.sciborgs1155.lib.Tuning;
 import static org.sciborgs1155.robot.Constants.TUNING;
-import static org.sciborgs1155.robot.climb.ClimbConstants.A;
-import static org.sciborgs1155.robot.climb.ClimbConstants.D;
-import static org.sciborgs1155.robot.climb.ClimbConstants.G;
-import static org.sciborgs1155.robot.climb.ClimbConstants.I;
-import static org.sciborgs1155.robot.climb.ClimbConstants.MAX_ACCEL;
-import static org.sciborgs1155.robot.climb.ClimbConstants.MAX_HEIGHT;
-import static org.sciborgs1155.robot.climb.ClimbConstants.MAX_VELOCITY;
-import static org.sciborgs1155.robot.climb.ClimbConstants.MIN_HEIGHT;
-import static org.sciborgs1155.robot.climb.ClimbConstants.P;
-import static org.sciborgs1155.robot.climb.ClimbConstants.POSITION_TOLERANCE;
-import static org.sciborgs1155.robot.climb.ClimbConstants.S;
-import static org.sciborgs1155.robot.climb.ClimbConstants.V;
+import org.sciborgs1155.robot.Robot;
+import static org.sciborgs1155.robot.climb.ClimbConstants.*;
 
 import com.ctre.phoenix6.SignalLogger;
+
 import edu.wpi.first.epilogue.Logged;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ElevatorFeedforward;
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.networktables.DoubleEntry;
+import static edu.wpi.first.units.Units.Meters;
+import static edu.wpi.first.units.Units.Volts;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj.util.Color8Bit;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
-import java.util.function.DoubleSupplier;
-import org.sciborgs1155.lib.Tuning;
-import org.sciborgs1155.robot.Robot;
 
 @Logged
 public final class Climb extends SubsystemBase implements AutoCloseable {
   private final ClimbIO hardware;
   private final SysIdRoutine sysIdRoutine;
 
-  private final ProfiledPIDController pid =
-      new ProfiledPIDController(
-          P,
-          I,
-          D,
-          new TrapezoidProfile.Constraints(
-              MAX_VELOCITY.in(MetersPerSecond), MAX_ACCEL.in(MetersPerSecondPerSecond)));
+  private final PIDController pid = new PIDController(
+      P,
+      I,
+      D);
 
   private final ElevatorFeedforward ff = new ElevatorFeedforward(S, G, V);
 
-  private final ClimbVisualizer setpoint =
-      new ClimbVisualizer("setpoint visualizer", new Color8Bit(0, 0, 255));
+  private final ClimbVisualizer setpoint = new ClimbVisualizer("setpoint visualizer", new Color8Bit(0, 0, 255));
 
-  private final ClimbVisualizer measurement =
-      new ClimbVisualizer("measurement visualizer", new Color8Bit(255, 0, 0));
+  private final ClimbVisualizer measurement = new ClimbVisualizer("measurement visualizer", new Color8Bit(255, 0, 0));
 
-  private final DoubleEntry kS = Tuning.entry("/Robot/tuning/elevator/kS", S);
-  private final DoubleEntry kG = Tuning.entry("/Robot/tuning/elevator/kG", G);
-  private final DoubleEntry kV = Tuning.entry("/Robot/tuning/elevator/kV", V);
-  private final DoubleEntry kA = Tuning.entry("/Robot/tuning/elevator/kA", A);
+  private final DoubleEntry kS = Tuning.entry("/Robot/tuning/climb/kS", S);
+  private final DoubleEntry kG = Tuning.entry("/Robot/tuning/climb/kG", G);
+  private final DoubleEntry kV = Tuning.entry("/Robot/tuning/climb/kV", V);
+  private final DoubleEntry kA = Tuning.entry("/Robot/tuning/climb/kA", A);
+  private final DoubleEntry kP = Tuning.entry("/Robot/tuning/climb/kP", P);
+  private final DoubleEntry kI = Tuning.entry("/Robot/tuning/climb/kI", I);
+  private final DoubleEntry kD = Tuning.entry("/Robot/tuning/climb/kD", D);
 
   /**
-   * @return A climb object that either returns a climb with hardware or a simulated climb depending
-   *     on if the robot exists or not.
+   * @return A climb object that either returns a climb with hardware or a
+   *         simulated climb depending
+   *         on if the robot exists or not.
    */
   public static Climb create() {
     return new Climb(Robot.isReal() ? new RealClimb() : new SimClimb());
@@ -87,17 +74,14 @@ public final class Climb extends SubsystemBase implements AutoCloseable {
     this.hardware = hardware;
 
     pid.setTolerance(POSITION_TOLERANCE.in(Meters));
-    pid.reset(hardware.position());
-    pid.setGoal(MIN_HEIGHT.in(Meters));
 
-    sysIdRoutine =
-        new SysIdRoutine(
-            new SysIdRoutine.Config(
-                null,
-                Volts.of(2),
-                null,
-                (state) -> SignalLogger.writeString("elevator state", state.toString())),
-            new SysIdRoutine.Mechanism(v -> hardware.setVoltage(v.in(Volts)), null, this));
+    sysIdRoutine = new SysIdRoutine(
+        new SysIdRoutine.Config(
+            null,
+            Volts.of(2),
+            null,
+            (state) -> SignalLogger.writeString("elevator state", state.toString())),
+        new SysIdRoutine.Mechanism(v -> hardware.setVoltage(v.in(Volts)), null, this));
 
     if (TUNING) {
       SmartDashboard.putData(
@@ -128,7 +112,8 @@ public final class Climb extends SubsystemBase implements AutoCloseable {
   }
 
   /**
-   * Checks if the position of the climb mechanism is within the error margins. The margin is {@link
+   * Checks if the position of the climb mechanism is within the error margins.
+   * The margin is {@link
    * #POSITION_TOLERANCE} centimeters.
    *
    * @param position The position of the climb mechanisms.
@@ -157,22 +142,19 @@ public final class Climb extends SubsystemBase implements AutoCloseable {
    * @param position The position to set the climb mechanism to.
    */
   private void update(double position) {
-    double goal =
-        Double.isNaN(position)
-            ? MIN_HEIGHT.in(Meters)
-            : MathUtil.clamp(position, MIN_HEIGHT.in(Meters), MAX_HEIGHT.in(Meters));
-    double lastVelocity = pid.getSetpoint().velocity;
+    double goal = Double.isNaN(position)
+        ? MIN_HEIGHT.in(Meters)
+        : MathUtil.clamp(position, MIN_HEIGHT.in(Meters), MAX_HEIGHT.in(Meters));
     double feedback = pid.calculate(hardware.position(), goal);
-    double feedforward = ff.calculateWithVelocities(lastVelocity, pid.getSetpoint().velocity);
 
-    hardware.setVoltage(feedforward + feedback);
+    hardware.setVoltage(feedback);
   }
 
   /**
    * @return The position setpoint of the PID.
    */
   public double positionSetpoint() {
-    return pid.getSetpoint().position;
+    return pid.getSetpoint();
   }
 
   @Override
@@ -185,6 +167,9 @@ public final class Climb extends SubsystemBase implements AutoCloseable {
       ff.setKg(kG.get());
       ff.setKv(kV.get());
       ff.setKa(kA.get());
+      pid.setP(kP.get());
+      pid.setI(kI.get());
+      pid.setD(kD.get());
     }
   }
 
@@ -199,7 +184,8 @@ public final class Climb extends SubsystemBase implements AutoCloseable {
   }
 
   /**
-   * Wraps the {@link #goTo(DoubleSupplier height)} to be a double instead of a supplier.
+   * Wraps the {@link #goTo(DoubleSupplier height)} to be a double instead of a
+   * supplier.
    *
    * @param height The height to set the climb mechanism to.
    * @return A command to go to the height given.
@@ -214,7 +200,7 @@ public final class Climb extends SubsystemBase implements AutoCloseable {
    * @return A retracting command.
    */
   public Command retract() {
-    return goTo(MIN_HEIGHT.in(Meters)).withName("retracting");
+    return goTo(() -> MIN_HEIGHT.in(Meters) + .05).withName("retracting");
   }
 
   /**
@@ -223,6 +209,6 @@ public final class Climb extends SubsystemBase implements AutoCloseable {
    * @return An extending command.
    */
   public Command extend() {
-    return goTo(MAX_HEIGHT.in(Meters)).withName("extending");
+    return goTo(() -> MAX_HEIGHT.in(Meters) - .05).withName("extending");
   }
 }

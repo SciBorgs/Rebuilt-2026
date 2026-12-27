@@ -40,35 +40,42 @@ public final class Hood extends SubsystemBase implements AutoCloseable {
   private final HoodIO hardware;
 
   @Logged
-  private final ProfiledPIDController fb =
-      new ProfiledPIDController(
-          P,
-          I,
-          D,
-          new Constraints(
-              MAX_VELOCITY.in(RadiansPerSecond), MAX_ACCEL.in(RadiansPerSecondPerSecond)));
+  private final ProfiledPIDController fb = new ProfiledPIDController(
+      P,
+      I,
+      D,
+      new Constraints(
+          MAX_VELOCITY.in(RadiansPerSecond), MAX_ACCEL.in(RadiansPerSecondPerSecond)));
 
   /** Arm feed forward controller. */
   private final ArmFeedforward ff = new ArmFeedforward(S, G, V, A);
 
-  private final HoodVisualizer measurement =
-      new HoodVisualizer("measurement", new Color8Bit(Color.kBlue), new Color8Bit(Color.kDarkBlue));
-  private final HoodVisualizer setpoint =
-      new HoodVisualizer("setpoint", new Color8Bit(Color.kOrange), new Color8Bit(Color.kOrangeRed));
+  private final HoodVisualizer measurement = new HoodVisualizer("measurement", new Color8Bit(Color.kBlue),
+      new Color8Bit(Color.kDarkBlue));
+  private final HoodVisualizer setpoint = new HoodVisualizer("setpoint", new Color8Bit(Color.kOrange),
+      new Color8Bit(Color.kOrangeRed));
 
-  @NotLogged private final DoubleEntry tuningP = Tuning.entry("Robot/tuning/hood/K_P", P);
-  @NotLogged private final DoubleEntry tuningI = Tuning.entry("Robot/tuning/hood/K_I", I);
-  @NotLogged private final DoubleEntry tuningD = Tuning.entry("Robot/tuning/hood/K_D", D);
-  @NotLogged private final DoubleEntry tuningS = Tuning.entry("Robot/tuning/hood/S", S);
-  @NotLogged private final DoubleEntry tuningG = Tuning.entry("Robot/tuning/hood/G", G);
-  @NotLogged private final DoubleEntry tuningV = Tuning.entry("Robot/tuning/hood/V", V);
-  @NotLogged private final DoubleEntry tuningA = Tuning.entry("Robot/tuning/hood/A", A);
+  @NotLogged
+  private final DoubleEntry tuningP = Tuning.entry("Robot/tuning/hood/K_P", P);
+  @NotLogged
+  private final DoubleEntry tuningI = Tuning.entry("Robot/tuning/hood/K_I", I);
+  @NotLogged
+  private final DoubleEntry tuningD = Tuning.entry("Robot/tuning/hood/K_D", D);
+  @NotLogged
+  private final DoubleEntry tuningS = Tuning.entry("Robot/tuning/hood/S", S);
+  @NotLogged
+  private final DoubleEntry tuningG = Tuning.entry("Robot/tuning/hood/G", G);
+  @NotLogged
+  private final DoubleEntry tuningV = Tuning.entry("Robot/tuning/hood/V", V);
+  @NotLogged
+  private final DoubleEntry tuningA = Tuning.entry("Robot/tuning/hood/A", A);
 
   /** Routine for recording and analyzing motor data. */
   private final SysIdRoutine sysIdRoutine;
 
   /**
-   * returns a new hood subsystem, which will have hardware if hood is real and sim if not
+   * returns a new hood subsystem, which will have hardware if hood is real and
+   * sim if not
    *
    * @return a real or sim hood subsystem
    */
@@ -88,7 +95,8 @@ public final class Hood extends SubsystemBase implements AutoCloseable {
   /**
    * Constructor
    *
-   * @param hardware : The HoodIO object (real/simulated/nonexistent) that will be operated on.
+   * @param hardware : The HoodIO object (real/simulated/nonexistent) that will be
+   *                 operated on.
    */
   private Hood(HoodIO hardware) {
     this.hardware = hardware;
@@ -97,14 +105,13 @@ public final class Hood extends SubsystemBase implements AutoCloseable {
     setDefaultCommand(goTo(STARTING_ANGLE).withName("Default"));
     fb.reset(STARTING_ANGLE.in(Radians));
 
-    sysIdRoutine =
-        new SysIdRoutine(
-            new Config(
-                RAMP_RATE,
-                STEP_VOLTAGE,
-                TIME_OUT,
-                (state) -> SignalLogger.writeString("hood state", state.toString())),
-            new Mechanism(voltage -> hardware.setVoltage(voltage.in(Volts)), null, this));
+    sysIdRoutine = new SysIdRoutine(
+        new Config(
+            RAMP_RATE,
+            STEP_VOLTAGE,
+            TIME_OUT,
+            (state) -> SignalLogger.writeString("hood state", state.toString())),
+        new Mechanism(voltage -> hardware.setVoltage(voltage.in(Volts)), null, this));
     SmartDashboard.putData(
         "Robot/hood/quasistatic forward",
         sysIdRoutine.quasistatic(Direction.kForward).withName("hood quasistatic forward"));
@@ -247,18 +254,19 @@ public final class Hood extends SubsystemBase implements AutoCloseable {
   }
 
   /**
-   * manual control of the hood with an controler, which will be used for operator control and
+   * manual control of the hood with an controler, which will be used for operator
+   * control and
    * testing
    *
    * @param input The controller value to use for manual control.
    */
   public Command manualHood(InputStream input) {
     return goTo(input
-            .deadband(.15, 1)
-            .scale(MAX_VELOCITY.in(RadiansPerSecond))
-            .scale(PERIOD.in(Seconds))
-            .rateLimit(MAX_ACCEL.in(RadiansPerSecondPerSecond))
-            .add(() -> fb.getSetpoint().position))
+        .deadband(.15, 1)
+        .scale(MAX_VELOCITY.in(RadiansPerSecond))
+        .scale(PERIOD.in(Seconds))
+        .rateLimit(MAX_ACCEL.in(RadiansPerSecondPerSecond))
+        .add(() -> fb.getSetpoint().position))
         .withName("manual hood");
   }
 

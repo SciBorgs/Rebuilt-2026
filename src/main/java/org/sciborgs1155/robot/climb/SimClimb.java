@@ -16,15 +16,14 @@ import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.wpilibj.simulation.ElevatorSim;
 
 public class SimClimb implements ClimbIO {
-  private final ElevatorSim climb =
-      new ElevatorSim(
-          LinearSystemId.createElevatorSystem(
-              DCMotor.getKrakenX60(2), WEIGHT.in(Kilograms), SPROCKET_RADIUS.in(Meters), GEARING),
-          DCMotor.getKrakenX60(2),
-          MIN_HEIGHT.in(Meters),
-          MAX_HEIGHT.in(Meters),
-          false,
-          STARTING_HEIGHT.in(Meters));
+  private final ElevatorSim climb = new ElevatorSim(
+      LinearSystemId.createElevatorSystem(
+          DCMotor.getKrakenX60(2), WEIGHT.in(Kilograms), SPROCKET_RADIUS.in(Meters), GEARING),
+      DCMotor.getKrakenX60(2),
+      MIN_HEIGHT.in(Meters),
+      MAX_HEIGHT.in(Meters),
+      true,
+      STARTING_HEIGHT.in(Meters));
 
   /** Constructor of the climb simulator */
   public SimClimb() {
@@ -53,5 +52,6 @@ public class SimClimb implements ClimbIO {
   }
 
   @Override
-  public void close() throws Exception {}
+  public void close() throws Exception {
+  }
 }
